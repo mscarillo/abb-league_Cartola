@@ -155,6 +155,24 @@ def main():
         teams_out.append(team_obj)
         print(f"  ok: {t['name']}")
 
+    # PROTEÇÃO CONTRA RODADA "FANTASMA": enquanto a rodada está em andamento
+    # (mercado FECHADO, status 2), o endpoint público /time/id/{id}/{rodada}
+    # devolve a pontuação da rodada ANTERIOR. Resultado: a última rodada aparecia
+    # com a mesma pontuação da penúltima para todos os 67 times (aconteceu nas
+    # rodadas 35, 36, 37 e 38). É impossível todos os times repetirem exatamente
+    # a mesma pontuação de verdade, então nesse caso a rodada é descartada até a
+    # API publicar os números oficiais.
+    for rnd in range(last_to_fetch, 1, -1):
+        cur = [tm["scores"][rnd - 1] for tm in teams_out]
+        prev = [tm["scores"][rnd - 2] for tm in teams_out]
+        pares = [(c, p) for c, p in zip(cur, prev) if c is not None and p is not None]
+        if pares and all(c == p for c, p in pares):
+            print(f"  aviso: rodada {rnd} idêntica à {rnd - 1} (ainda em andamento) — descartada")
+            for tm in teams_out:
+                tm["scores"][rnd - 1] = None
+        else:
+            break
+
     # última rodada com qualquer dado
     last_round = 0
     for rnd in range(TOTAL_ROUNDS):

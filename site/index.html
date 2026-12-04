@@ -717,12 +717,13 @@ function teamPrizeSummary(){
       const maiorPont = rw.reduce((a, b) => b.score > a.score ? b : a);
       add(maiorPont.name, plan.special[2].label, plan.special[2].value);
     }
-    const cnt = {};
-    rw.forEach(w => cnt[w.name] = (cnt[w.name] || 0) + 1);
-    monthlyWinnersByCalendar(DATA, DATA.teams, R).forEach(m => { if (m.winner) cnt[m.winner.name] = (cnt[m.winner.name] || 0) + 1; });
-    let maiorVenc = null, maiorVencN = 0;
-    Object.entries(cnt).forEach(([n, c]) => { if (c > maiorVencN) { maiorVencN = c; maiorVenc = n; } });
-    if (maiorVenc) add(maiorVenc, plan.special[1].label, plan.special[1].value);
+    // Maior Vencedor: em caso de empate, o prêmio é dividido em partes iguais
+    const mv = maiorVencedorRodadasMeses(DATA, DATA.teams, R);
+    if (mv.names.length) {
+      const share = Math.round(plan.special[1].value / mv.names.length * 100) / 100;
+      const lbl = mv.names.length > 1 ? `${plan.special[1].label} (dividido ÷${mv.names.length})` : plan.special[1].label;
+      mv.names.forEach(n => add(n, lbl, share));
+    }
     let rico = null, ricoVal = null;
     DATA.teams.forEach(t => { if (typeof t.patrimonio === 'number' && (ricoVal === null || t.patrimonio > ricoVal)) { ricoVal = t.patrimonio; rico = t.name; } });
     if (rico) add(rico, plan.special[0].label, plan.special[0].value);
@@ -797,17 +798,18 @@ function renderPlano(){
   const rw=roundWinners(DATA.teams,R);
   const maiorPont = rw.length? rw.reduce((a,b)=>b.score>a.score?b:a) : null;
   // maior vencedor de rodadas+meses (contagem)
-  const cnt={};
-  rw.forEach(w=>cnt[w.name]=(cnt[w.name]||0)+1);
-  monthlyWinnersByCalendar(DATA,DATA.teams,R).forEach(m=>{if(m.winner)cnt[m.winner.name]=(cnt[m.winner.name]||0)+1;});
-  let maiorVenc=null,maiorVencN=0;
-  Object.entries(cnt).forEach(([n,c])=>{if(c>maiorVencN){maiorVencN=c;maiorVenc=n;}});
+  // em caso de empate, todos os empatados aparecem e o prêmio é dividido igualmente
+  const mv=maiorVencedorRodadasMeses(DATA,DATA.teams,R);
+  const maiorVenc=mv.names.length?mv.names.join(' / '):null;
+  const maiorVencNote=!mv.names.length?'':(mv.names.length>1
+    ?`${mv.count} prêmios cada · empate entre ${mv.names.length}: ${fmtR(Math.round(plan.special[1].value/mv.names.length*100)/100)} para cada`
+    :`${mv.count} prêmios`);
   // O Mais Rico: maior patrimônio (cartoletas), se o dado existir
   let rico=null, ricoVal=null;
   DATA.teams.forEach(t=>{ if(typeof t.patrimonio==='number' && (ricoVal===null||t.patrimonio>ricoVal)){ricoVal=t.patrimonio;rico=t.name;} });
   const especiais=[
     row('','O Mais Rico','1%',plan.special[0].value, rico, rico?('C$ '+fmt(ricoVal)):'aguardando dado de patrimônio'),
-    row('','Maior Vencedor de Rodadas e Meses','1%',plan.special[1].value, maiorVenc, maiorVenc?`${maiorVencN} prêmios`:''),
+    row('','Maior Vencedor de Rodadas e Meses','1%',plan.special[1].value, maiorVenc, maiorVencNote),
     row('','Maior Pontuação entre Vencedores de Rodada','1%',plan.special[2].value, maiorPont?maiorPont.name:null, maiorPont?fmt(maiorPont.score)+' pts (rod. '+maiorPont.round+')':''),
   ].join('');
 

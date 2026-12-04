@@ -682,3 +682,22 @@ function resolveCupsKO(cups, teams, lastRound) {
 if (typeof module !== 'undefined') {
   module.exports = { abbLeagueTable, roundWinners, monthlyWinners, monthlyWinnersByCalendar, monthOfRound, roundMonthMap, libertadoresClassif, championsClassif, seedOitavasFromGrupos, advanceBracket, resolveCupsKO, buildBulletin, aggRanking, matchScore, scoreName, phasePlayed, cupDigest, cupRoundSpotlight, cupOverviewLines, cupsStoryLine, prizePlan, PRIZE_ROUND, PRIZE_MONTH, PRIZE_ENTRY, MONTH_NAMES, ROUND_MONTH_FALLBACK };
 }
+
+// Maior Vencedor de Rodadas e Meses: conta, por time, quantos prêmios de
+// campeão de rodada + campeão de mês ele conquistou. Em caso de EMPATE no topo,
+// todos os empatados dividem o prêmio em partes iguais.
+// Retorna { names: [...empatados], count, details: {time: ['R4', 'Dezembro', ...]} }.
+function maiorVencedorRodadasMeses(data, teams, lastRound) {
+  const cnt = {}, details = {};
+  const push = (name, tag) => {
+    cnt[name] = (cnt[name] || 0) + 1;
+    (details[name] = details[name] || []).push(tag);
+  };
+  roundWinners(teams, lastRound).forEach(w => push(w.name, 'R' + w.round));
+  monthlyWinnersByCalendar(data, teams, lastRound).forEach(m => { if (m.winner) push(m.winner.name, m.name); });
+  const count = Math.max(0, ...Object.values(cnt));
+  const names = count > 0
+    ? Object.keys(cnt).filter(n => cnt[n] === count).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+    : [];
+  return { names, count, details };
+}
